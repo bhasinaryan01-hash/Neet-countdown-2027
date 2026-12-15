@@ -7,6 +7,7 @@ on:
     paths:
       - 'NEET-Countdown-v4.0.zip'
       - '.github/workflows/build-apk.yml'
+      - 'apply-v4-fixes.mjs'
 
 permissions:
   contents: write
