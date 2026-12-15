@@ -23,6 +23,13 @@ edit("App.jsx", s => s.replace(
   'const savedMcq = (() => { try { const value = JSON.parse(localStorage.getItem("neet-mcq") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } })();\n  const mcqTotal = savedMcq.reduce((t, r) => t + (Number(r.c) || 0) + (Number(r.w) || 0) + (Number(r.s) || 0), 0);'
 ));
 
+
+for (const file of ["App.jsx", "more.jsx", "extras.jsx", "features.jsx"]) {
+  edit(file, source => {
+    if (/^import React(?:,| from)/m.test(source)) return source;
+    return 'import React from "react";\\n' + source;
+  });
+}
 edit("main.jsx", s => {
   const start = s.indexOf("import React from \"react\";");
   if (start < 0) throw new Error("main.jsx entry point not found");
