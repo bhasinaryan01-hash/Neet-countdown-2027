@@ -1,69 +1,69 @@
-name: Build NEET Countdown APK
+name: Build NEET Countdown v4.0 APK
+
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
-    paths-ignore:
-      - 'downloads/**'
+    branches: [ main ]
+    paths:
+      - 'NEET-Countdown-v4.0.zip'
+      - '.github/workflows/build-apk.yml'
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: '22'
+
+      - name: Extract v4.0 source
+        run: unzip -q NEET-Countdown-v4.0.zip -d source
+
+      - name: Install dependencies
+        working-directory: source/NEET-Countdown
+        run: npm install --no-audit --no-fund
+
       - name: Build web app
+        working-directory: source/NEET-Countdown
         run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-      - run: npx cap add android
-      - name: Configure Android OAuth deep link
-        run: node scripts/configure-android-deeplink.mjs
-      - name: Generate premium Android app icons
-        run: node scripts/generate-icons.mjs
-      - run: npx cap sync android
-      - name: Create temporary Android debug keystore
+
+      - name: Add Android platform
+        working-directory: source/NEET-Countdown
+        run: npx cap add android
+
+      - name: Sync and build APK
+        working-directory: source/NEET-Countdown
         run: |
-          mkdir -p ~/.config/.android
-          keytool -genkeypair -v -keystore ~/.config/.android/debug.keystore -storepass android -alias AndroidDebugKey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Print Android signing fingerprints
-        run: |
+          npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew signingReport
-      - name: Build debug APK
-        run: |
-          cd android
           ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload v4.0 APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: NEET-Countdown-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: NEET-Countdown-v4.0-APK
+          path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
-      - name: Publish APK to GitHub Releases
+          if-no-files-found: error
+
+      - name: Publish v4.0 APK to latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest NEET Countdown APK" --notes "Latest installable Android debug APK. Download NEET-Countdown.apk below."
-          cp android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest NEET Countdown APK" --notes "Latest installable Android APK."
+          cp source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown.apk
           gh release upload latest NEET-Countdown.apk --clobber
-      - name: Add APK to repository
-        run: |
-          mkdir -p downloads
-          cp android/app/build/outputs/apk/debug/app-debug.apk downloads/NEET-Countdown-debug.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add downloads/NEET-Countdown-debug.apk
-          if ! git diff --cached --quiet; then
-            git commit -m "Add latest NEET Countdown debug APK"
-            git push
-          fi
