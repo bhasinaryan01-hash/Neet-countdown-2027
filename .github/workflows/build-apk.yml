@@ -32,6 +32,9 @@ jobs:
       - name: Extract v4.0 source
         run: unzip -q NEET-Countdown-v4.0.zip -d source
 
+      - name: Apply v4.0 runtime data safety fixes
+        run: node apply-v4-fixes.mjs
+
       - name: Install dependencies
         working-directory: source/NEET-Countdown
         run: npm install --no-audit --no-fund
