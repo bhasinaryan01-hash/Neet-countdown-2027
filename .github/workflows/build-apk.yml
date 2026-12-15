@@ -38,7 +38,7 @@ jobs:
 
       - name: Build web app
         working-directory: source/NEET-Countdown
-        run: npm run build
+        run: npx vite build --base=./
 
       - name: Add Android platform
         working-directory: source/NEET-Countdown
