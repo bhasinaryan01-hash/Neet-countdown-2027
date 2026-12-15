@@ -5,7 +5,6 @@ on:
   push:
     paths:
       - "NEET-Countdown-v2.5.zip"
-      - ".github/workflows/build-v2.5.yml"
 
 permissions:
   contents: write
