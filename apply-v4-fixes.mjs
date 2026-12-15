@@ -27,7 +27,7 @@ edit("App.jsx", s => s.replace(
 for (const file of ["App.jsx", "more.jsx", "extras.jsx", "features.jsx"]) {
   edit(file, source => {
     if (/^import React(?:,| from)/m.test(source)) return source;
-    return 'import React from "react";\\n' + source;
+    return 'import React from "react";\n' + source;
   });
 }
 edit("main.jsx", s => {
