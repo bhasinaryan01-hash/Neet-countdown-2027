@@ -1,13 +1,12 @@
-name: Build NEET Countdown v4.0 APK
+name: Build NEET Countdown v4.1 APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - 'NEET-Countdown-v4.0.zip'
+      - 'NEET-Countdown-v4.1.zip'
       - '.github/workflows/build-apk.yml'
-      - 'apply-v4-fixes.mjs'
 
 permissions:
   contents: write
@@ -30,11 +29,52 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Extract v4.0 source
-        run: unzip -q NEET-Countdown-v4.0.zip -d source
+      - name: Extract v4.1 source
+        run: unzip -q NEET-Countdown-v4.1.zip -d source
 
-      - name: Apply v4.0 runtime data safety fixes
-        run: node apply-v4-fixes.mjs
+      - name: Apply Android and stability configuration
+        working-directory: source/NEET-Countdown
+        run: |
+          cat > vite.config.js <<'EOF'
+          import { defineConfig } from "vite";
+          export default defineConfig({
+            base: "./",
+            esbuild: { jsx: "automatic" }
+          });
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("index.html")
+          s = p.read_text().replace('href="/favicon.png"', 'href="./favicon.png"')
+          p.write_text(s)
+          p = Path("README.md")
+          s = p.read_text().replace("# NEET Countdown 2.5", "# NEET Countdown 4.1")
+          p.write_text(s)
+          p = Path("src/store.js")
+          s = p.read_text()
+          s = s.replace('export const dayKey = (d = new Date()) => d.toLocaleDateString("en-CA");', """export const dayKey = (d = new Date()) => {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, "0");
+            const day = String(d.getDate()).padStart(2, "0");
+            return `${y}-${m}-${day}`;
+          };""")
+          p.write_text(s)
+          p = Path("src/notify.js")
+          s = p.read_text()
+          s = s.replace('const dayKey = d => d.toLocaleDateString("en-CA");', """const dayKey = d => {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, "0");
+            const day = String(d.getDate()).padStart(2, "0");
+            return `${y}-${m}-${day}`;
+          };""")
+          p.write_text(s)
+          p = Path("src/App.jsx")
+          s = p.read_text().replace(
+            "May 22, 2027 is a configurable placeholder, not a verified official exam date.",
+            "This is your personal target date. Update it in Settings when the official date is confirmed."
+          )
+          p.write_text(s)
+          PY
 
       - name: Install dependencies
         working-directory: source/NEET-Countdown
@@ -42,11 +82,17 @@ jobs:
 
       - name: Build web app
         working-directory: source/NEET-Countdown
-        run: npx vite build --base=./
+        run: npx vite build
 
       - name: Add Android platform
         working-directory: source/NEET-Countdown
         run: npx cap add android
+
+      - name: Copy launcher icons
+        working-directory: source/NEET-Countdown
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -r resources/android/res/. android/app/src/main/res/
 
       - name: Configure permanent Android signing
         working-directory: source/NEET-Countdown
@@ -64,10 +110,11 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/neet-countdown-release.jks
           python3 - <<'PY'
           from pathlib import Path
+          import os, re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          marker = "android {"
-          signing = """
+          if "signingConfigs {" not in s:
+              s = s.replace("android {", """android {
               signingConfigs {
                   release {
                       storeFile file("../neet-countdown-release.jks")
@@ -75,27 +122,28 @@ jobs:
                       keyAlias System.getenv("KEY_ALIAS")
                       keyPassword System.getenv("KEY_PASSWORD")
                   }
-              }
-          """
-          if "signingConfigs {" not in s:
-              s = s.replace(marker, marker + signing, 1)
-          s = s.replace("versionCode 1", "versionCode " + __import__("os").environ["VERSION_CODE"])
-          s = s.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+              }""", 1)
+          s, count = re.subn(r"versionCode\\s+\\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
+          if count != 1:
+              raise SystemExit("Could not set Android versionCode.")
+          s, count = re.subn(r"signingConfig\\s+signingConfigs\\.debug", "signingConfig signingConfigs.release", s, count=1)
+          if count != 1:
+              raise SystemExit("Could not switch APK to the permanent signing key.")
           p.write_text(s)
           PY
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
- 
-      - name: Upload v4.0 APK artifact
+
+      - name: Upload v4.1 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEET-Countdown-v4.0-APK
+          name: NEET-Countdown-v4.1-APK
           path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
           if-no-files-found: error
 
-      - name: Publish v4.0 APK to latest release
+      - name: Publish v4.1 APK to latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
