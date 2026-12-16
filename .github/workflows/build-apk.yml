@@ -123,10 +123,10 @@ jobs:
                       keyPassword System.getenv("KEY_PASSWORD")
                   }
               }""", 1)
-          s, count = re.subn(r"versionCode\\s+\\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
+          s, count = re.subn(r"versionCode\s+\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
           if count != 1:
               raise SystemExit("Could not set Android versionCode.")
-          s, count = re.subn(r"signingConfig\\s+signingConfigs\\.debug", "signingConfig signingConfigs.release", s, count=1)
+          s, count = re.subn(r"signingConfig\s+signingConfigs\.debug", "signingConfig signingConfigs.release", s, count=1)
           if count != 1:
               raise SystemExit("Could not switch APK to the permanent signing key.")
           p.write_text(s)
