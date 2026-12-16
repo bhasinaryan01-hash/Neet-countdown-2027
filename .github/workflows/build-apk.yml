@@ -82,7 +82,10 @@ jobs:
 
       - name: Build web app
         working-directory: source/NEET-Countdown
-        run: npx vite build
+        run: |
+          npx vite build
+          test -s dist/index.html
+          test -d dist/assets
 
       - name: Add Android platform
         working-directory: source/NEET-Countdown
