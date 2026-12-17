@@ -111,6 +111,53 @@ jobs:
           p.write_text(s.replace(old, new))
           PY
 
+      - name: Add custom playback speed directly to Lecture Tracker
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("src/extras.jsx")
+          s = p.read_text()
+          pattern = r'export function Lectures\(\) \{.*?\n\}\n\nconst STARTER ='
+          replacement = r'''export function Lectures() {
+            const [ls, setLs] = useStored("neet-lectures", []);
+            const [sub, setSub] = useState("Physics");
+            const [speedText, setSpeedText] = useState("1");
+            const speed = Number(speedText);
+            const validSpeed = Number.isFinite(speed) && speed >= 0.25 && speed <= 4;
+            const [f, setF] = useState({ title: "", ch: "", mins: "" });
+            const open = ls.filter(l => l.st !== "Completed");
+            const remaining = open.reduce((t, l) => t + (Number(l.mins) || 0), 0);
+            return <Page t="Lectures">
+              <div className="panel">
+                {open.length} pending. Remaining watch time: {validSpeed ? Math.round(remaining / speed) : "—"} min at
+                <Chips v={validSpeed ? speed : 1} set={v => setSpeedText(String(v))} opts={[1, 1.25, 1.5, 1.75, 2]} />x speed
+                <label className="row" style={{display:"block",marginTop:12}}>
+                  <span style={{display:"block",fontWeight:700,marginBottom:8}}>Custom playback speed</span>
+                  <input aria-label="Custom lecture playback speed" type="number" min="0.25" max="4" step="0.05" inputMode="decimal" placeholder="Enter speed (e.g. 1.8)" value={speedText} onChange={e => setSpeedText(e.target.value)} style={{width:"100%",boxSizing:"border-box"}} />
+                  <small style={{display:"block",marginTop:7}}>Enter any speed from 0.25x to 4x, including 1.8x or 2.25x.</small>
+                </label>
+                {!validSpeed && <p role="alert" style={{color:"#f1c477",fontSize:12}}>Enter a speed between 0.25x and 4x.</p>}
+              </div>
+              <div className="panel"><Chips v={sub} set={s => { setSub(s); setF({ ...f, ch: "" }); }} opts={subjects} /><ChSel sub={sub} value={f.ch} onChange={ch => setF({ ...f, ch })} />
+                <input placeholder="Lecture title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
+                <input type="number" min="1" placeholder="Duration (minutes)" value={f.mins} onChange={e => setF({ ...f, mins: e.target.value })} />
+                <button className="add-btn" disabled={!f.title.trim() || !(Number(f.mins) > 0)} onClick={() => { setLs([...ls, { id: Date.now(), sub, ch: f.ch, title: f.title, mins: Number(f.mins), st: "Pending" }]); setF({ title: "", ch: "", mins: "" }); }}>Add lecture</button></div>
+              {ls.length === 0 && <p>Add your first lecture to track your backlog.</p>}
+              {ls.map(l => <div className="row" key={l.id}><span>{l.title}<br /><small>{l.sub} {l.ch} · {l.mins} min</small></span>
+                <select value={l.st} onChange={e => setLs(ls.map(x => x.id === l.id ? { ...x, st: e.target.value } : x))}><option>Pending</option><option>In Progress</option><option>Completed</option></select>
+                <button onClick={() => confirm("Delete this lecture?") && setLs(ls.filter(x => x.id !== l.id))}>Delete</button></div>)}
+            </Page>;
+          }
+
+          const STARTER ='''
+          s2, n = re.subn(pattern, lambda m: replacement, s, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit("Could not safely locate Lecture Tracker component")
+          p.write_text(s2)
+          PY
+
       - name: Add camera formula scanning with editable OCR review
         working-directory: source/NEET-Countdown
         run: |
