@@ -80,6 +80,90 @@ jobs:
           p.write_text(s.replace(old, new))
           PY
 
+      - name: Add camera formula scanning with editable OCR review
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("src/extras.jsx")
+          s = p.read_text()
+          pattern = r'export function Formulas\(\) \{.*?\n\}\n\nexport function PYQ\(\)'
+          replacement = r'''export function Formulas() {
+            const [fs, setFs] = useStored("neet-formulas", []);
+            const [sub, setSub] = useState("Physics"); const [q, setQ] = useState(""); const [only, setOnly] = useState(false), [chap, setChap] = useState(null);
+            const [f, setF] = useState({ ch: "", text: "", name: "", note: "" }); const [pack, setPack] = useState("");
+            const [scanFile, setScanFile] = useState(null), [scanUrl, setScanUrl] = useState(""), [scanState, setScanState] = useState("");
+            const all = fs.filter(x => (q ? JSON.stringify(x).toLowerCase().includes(q.toLowerCase()) : x.sub === sub) && (!only || x.star)).sort((a, b) => !!b.star - !!a.star);
+            const grouped = !q && !chap && !only, shown = grouped ? [] : all.filter(x => q || only || !chap || (x.ch || "General") === chap);
+            function importPack() {
+              try { const arr = JSON.parse(pack); if (!Array.isArray(arr) || arr.some(x => !subjects.includes(x.sub) || typeof x.text !== "string")) throw 0; setFs([...fs, ...arr.map((x, i) => ({ id: Date.now() + i, sub: x.sub, ch: x.ch || "", text: x.text }))]); setPack(""); }
+              catch { alert('Pack must be a JSON list like [{"sub":"Physics","ch":"Laws of Motion","text":"F = ma"}].'); }
+            }
+            function chooseScan(e) {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (!file.type.startsWith("image/")) { setScanState("Please choose an image."); return; }
+              if (scanUrl) URL.revokeObjectURL(scanUrl);
+              setScanFile(file); setScanUrl(URL.createObjectURL(file)); setScanState("Image ready. Tap Extract formula.");
+            }
+            async function extractFormula() {
+              if (!scanFile) return;
+              setScanState("Reading image… keep this screen open. First use needs an internet connection.");
+              try {
+                const { createWorker } = await import("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js");
+                const worker = await createWorker("eng");
+                const result = await worker.recognize(scanFile);
+                await worker.terminate();
+                const text = (result.data.text || "").trim();
+                if (!text) { setScanState("No readable text found. Try a sharper, well-lit photo or type the formula manually."); return; }
+                setF(v => ({ ...v, text: v.text ? v.text + "\n" + text : text }));
+                setScanState("Text extracted. Check every symbol, exponent, subscript and sign before saving.");
+              } catch (err) {
+                setScanState("Could not load OCR. Check your internet connection, or type the formula manually.");
+              }
+            }
+            return <Page t="Formula library">
+              <input placeholder="Search all formulas" value={q} onChange={e => setQ(e.target.value)} />
+              <Chips v={sub} set={s => { setSub(s); setChap(null); setF({ ...f, ch: "" }); }} opts={subjects} />
+              <div className="panel">
+                <b>Scan a formula</b>
+                <p className="muted">Take a photo of a printed or handwritten formula. Review the extracted text before saving.</p>
+                <label className="row" style={{display:"block"}}>
+                  <span style={{display:"block",marginBottom:8}}>Choose or capture formula image</span>
+                  <input type="file" accept="image/*" capture="environment" onChange={chooseScan} />
+                </label>
+                {scanUrl && <img src={scanUrl} alt="Formula scan preview" style={{display:"block",width:"100%",maxHeight:220,objectFit:"contain",borderRadius:14,marginTop:10}} />}
+                <button className="add-btn" disabled={!scanFile || scanState.startsWith("Reading")} onClick={extractFormula}>Extract formula text</button>
+                {scanState && <p className="muted" role="status">{scanState}</p>}
+              </div>
+              <div className="panel">
+                <ChSel sub={sub} value={f.ch} onChange={ch => setF({ ...f, ch })} />
+                <input placeholder="Name (optional), e.g. Ohm’s law" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+                <textarea placeholder="Formula, reaction or constant — verify scanned symbols" value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
+                <input placeholder="Explanation (optional)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} />
+                <button className="add-btn" disabled={!f.text.trim()} onClick={() => { setFs([...fs, { id: Date.now(), sub, ch: f.ch, text: f.text, name: f.name, note: f.note }]); setF({ ...f, text: "", name: "", note: "" }); toast("Formula saved"); }}>Save entry</button>
+              </div>
+              <div className="chips"><button className={only ? "on" : ""} onClick={() => setOnly(!only)}>Bookmarked only</button>
+                <button onClick={() => { const have = new Set(fs.map(x => x.text)); setFs([...fs, ...STARTER.filter(x => !have.has(x[2])).map((x, i) => ({ id: Date.now() + i, sub: x[0], ch: x[1], text: x[2] }))]); }}>Add starter formulas</button></div>
+              <p className="muted">OCR can misread mathematical notation. Always verify symbols, powers, subscripts and units against NCERT before relying on a scanned formula.</p>
+              {chap && !q && <button className="back-link" onClick={() => setChap(null)}><ChevronLeft size={18} /> All chapters</button>}
+              {grouped && [...new Set(all.map(x => x.ch || "General"))].map(c => <button key={c} className="row ch" onClick={() => setChap(c)}><span><b>{c}</b><br /><small>{all.filter(x => (x.ch || "General") === c).length} formulas</small></span><span>›</span></button>)}
+              {!shown.length && !(grouped && all.length) && <p>No entries yet. Tap “Add starter formulas” or save your own.</p>}
+              {shown.map(x => <div className="row" key={x.id}><span><small>{x.sub} {x.ch}</small><br />{x.name && <b>{x.name}<br /></b>}{x.text}{x.note && <><br /><small>{x.note}</small></>}</span>
+                <button onClick={() => setFs(fs.map(y => y.id === x.id ? { ...y, star: !y.star } : y))}>{x.star ? "Saved ★" : "Bookmark"}</button>
+                <button onClick={() => confirm("Delete this entry?") && setFs(fs.filter(y => y.id !== x.id))}>Delete</button></div>)}
+              <div className="panel"><b>Import a content pack</b><p>Only import packs you trust and have checked against NCERT.</p><textarea value={pack} onChange={e => setPack(e.target.value)} /><button className="add-btn" onClick={importPack}>Import</button></div>
+            </Page>;
+          }
+
+          export function PYQ()'''
+          s2, n = re.subn(pattern, lambda m: replacement, s, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit("Could not safely locate Formula Library component")
+          p.write_text(s2)
+          PY
+
       - name: Apply premium visual system across all screens
         working-directory: source/NEET-Countdown
         run: |
