@@ -32,6 +32,15 @@ jobs:
       - name: Extract v4.2 source
         run: unzip -q NEET-Countdown-v4.2.zip -d source
 
+      - name: Inspect v4.2 launch files
+        working-directory: source/NEET-Countdown
+        run: |
+          echo '--- index.html ---'
+          cat index.html
+          for f in src/main.jsx src/App.jsx src/App.css src/index.css capacitor.config.json; do
+            if [ -f "$f" ]; then echo "--- $f ---"; sed -n '1,240p' "$f"; fi
+          done
+
       - name: Configure Android web assets
         working-directory: source/NEET-Countdown
         run: |
@@ -132,6 +141,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish v4.2 APK releases
+        if: false # Disabled while diagnosing the black-screen launch bug.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
