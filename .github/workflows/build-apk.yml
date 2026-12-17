@@ -427,8 +427,8 @@ jobs:
           if n != 1:
               raise SystemExit("Could not set Android versionName")
           s, n = re.subn(
-              r"buildTypes\\s*\\{",
-              "buildTypes {\\n        debug { signingConfig signingConfigs.release }\\n        release { signingConfig signingConfigs.release }",
+              r"buildTypes\s*\{",
+              "buildTypes {\n        debug { signingConfig signingConfigs.release }\n        release { signingConfig signingConfigs.release }",
               s, count=1
           )
           if n != 1:
