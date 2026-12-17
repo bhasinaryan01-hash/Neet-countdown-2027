@@ -189,7 +189,7 @@ jobs:
                 if (!endpoint) {
                   const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
                   const matches = fs.filter(x => terms.some(t => (x.name + " " + x.ch + " " + x.text + " " + x.note).toLowerCase().includes(t))).slice(0, 8);
-                  setAiAnswer(matches.length ? "Offline formula matches (not AI-generated):\n" + matches.map(x => (x.name ? x.name + ": " : "") + x.text + " — " + x.sub + ", " + x.ch).join("\n") : "No offline match found. Configure a trusted AI endpoint for AI explanations.");
+                  setAiAnswer(matches.length ? "Offline formula matches (not AI-generated):\\n" + matches.map(x => (x.name ? x.name + ": " : "") + x.text + " — " + x.sub + ", " + x.ch).join("\\n") : "No offline match found. Configure a trusted AI endpoint for AI explanations.");
                   return;
                 }
                 try {
