@@ -79,6 +79,32 @@ jobs:
           fi
           test -s dist/assets/index-DLQO5OsH.js || find dist/assets -maxdepth 1 -type f -print
 
+      - name: Browser runtime smoke test
+        working-directory: source/NEET-Countdown
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          (npm run preview -- --host 127.0.0.1 > /tmp/neet-vite-preview.log 2>&1 &)
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage();
+          const errors = [];
+          page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+          page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+          await page.goto('http://127.0.0.1:4173/', { waitUntil: 'networkidle' });
+          await page.waitForTimeout(2500);
+          const state = await page.locator('#root').innerText().catch(() => 'NO ROOT');
+          console.log('ROOT_TEXT:', state.slice(0, 1200));
+          console.log('RUNTIME_ERRORS:', JSON.stringify(errors));
+          await browser.close();
+          if (!state.trim() || errors.length) process.exit(1);
+          JS
+
       - name: Add Android platform
         working-directory: source/NEET-Countdown
         run: npx cap add android
