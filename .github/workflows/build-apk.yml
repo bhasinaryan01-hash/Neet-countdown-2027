@@ -164,6 +164,71 @@ jobs:
           p.write_text(s2)
           PY
 
+      - name: Seed offline formula library and add secure AI helper
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/extras.jsx")
+          s = p.read_text()
+          old = 'const [fs, setFs] = useStored("neet-formulas", []);'
+          new = 'const [fs, setFs] = useStored("neet-formulas", STARTER.map((x, i) => ({ id: "starter-" + i, sub: x[0], ch: x[1], text: x[2], name: "", note: "" })));'
+          if old not in s:
+              raise SystemExit("Formula storage initializer did not match")
+          s = s.replace(old, new, 1)
+          state_line = 'const [scanFile, setScanFile] = useState(null), [scanUrl, setScanUrl] = useState(""), [scanState, setScanState] = useState("");'
+          state_add = state_line + '''
+              const [aiEndpoint, setAiEndpoint] = useState(() => localStorage.getItem("neet-formula-ai-endpoint") || "");
+              const [aiQuestion, setAiQuestion] = useState("");
+              const [aiAnswer, setAiAnswer] = useState("");
+              const [aiBusy, setAiBusy] = useState(false);
+              async function askFormulaAI() {
+                const question = aiQuestion.trim();
+                if (!question) return;
+                const endpoint = aiEndpoint.trim();
+                if (!endpoint) {
+                  const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+                  const matches = fs.filter(x => terms.some(t => (x.name + " " + x.ch + " " + x.text + " " + x.note).toLowerCase().includes(t))).slice(0, 8);
+                  setAiAnswer(matches.length ? "Offline formula matches (not AI-generated):\n" + matches.map(x => (x.name ? x.name + ": " : "") + x.text + " — " + x.sub + ", " + x.ch).join("\n") : "No offline match found. Configure a trusted AI endpoint for AI explanations.");
+                  return;
+                }
+                try {
+                  setAiBusy(true); setAiAnswer("");
+                  localStorage.setItem("neet-formula-ai-endpoint", endpoint);
+                  const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, subject: sub, chapter: chap || "", context: fs.slice(0, 120) }) });
+                  if (!response.ok) throw new Error("AI service returned " + response.status);
+                  const data = await response.json();
+                  const answer = data.answer || data.output || data.message;
+                  if (typeof answer !== "string" || !answer.trim()) throw new Error("AI response did not contain an answer");
+                  setAiAnswer(answer.trim());
+                } catch (error) {
+                  const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+                  const matches = fs.filter(x => terms.some(t => (x.name + " " + x.ch + " " + x.text + " " + x.note).toLowerCase().includes(t))).slice(0, 8);
+                  setAiAnswer("AI unavailable. Offline matches: " + (matches.length ? matches.map(x => x.text + " (" + x.ch + ")").join(" • ") : "No matching formula found."));
+                } finally { setAiBusy(false); }
+              }'''
+          if state_line not in s:
+              raise SystemExit("Formula state insertion point missing")
+          s = s.replace(state_line, state_add, 1)
+          ui_marker = '''            <div className="panel">
+                <b>Scan a formula</b>'''
+          ui = '''            <div className="panel">
+                <b>Formula AI assistant</b>
+                <p className="muted">Search works offline. AI explanations need a trusted secure backend endpoint.</p>
+                <input aria-label="Secure AI endpoint" placeholder="Optional AI endpoint URL" value={aiEndpoint} onChange={e => setAiEndpoint(e.target.value)} />
+                <textarea aria-label="Formula question" placeholder="e.g. Formula for electric field on a charged ring axis?" value={aiQuestion} onChange={e => setAiQuestion(e.target.value)} />
+                <button className="add-btn" disabled={!aiQuestion.trim() || aiBusy} onClick={askFormulaAI}>{aiBusy ? "Thinking…" : "Find formula / Ask AI"}</button>
+                {aiAnswer && <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:13,lineHeight:1.6}}>{aiAnswer}</pre>}
+                <small>Do not enter provider secret keys here. Keep them on the backend.</small>
+              </div>
+              <div className="panel">
+                <b>Scan a formula</b>'''
+          if ui_marker not in s:
+              raise SystemExit("Formula scan UI insertion point missing")
+          s = s.replace(ui_marker, ui, 1)
+          p.write_text(s)
+          PY
+
       - name: Apply premium visual system across all screens
         working-directory: source/NEET-Countdown
         run: |
@@ -423,7 +488,7 @@ jobs:
           s, n = re.subn(r"versionCode\s+\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionCode")
-          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.2.5"', s, count=1)
+          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.3.0"', s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionName")
           s, n = re.subn(
@@ -463,7 +528,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEET-Countdown-v4.2.5-APK
+          name: NEET-Countdown-v4.3.0-APK
           path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
           if-no-files-found: error
