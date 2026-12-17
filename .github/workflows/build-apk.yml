@@ -617,13 +617,15 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Publish v4.2 APK releases
-        if: false # Disabled while diagnosing the black-screen launch bug.
+      - name: Publish latest APK release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown.apk
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest NEET Countdown APK" --notes "Latest tested Android APK v4.2.5."
-          gh release upload latest NEET-Countdown.apk --clobber
-          gh release view v4.2.5 >/dev/null 2>&1 || gh release create v4.2.5 --title "NEET Countdown v4.2.5" --notes "NEET Countdown v4.2 Android release."
-          gh release upload v4.2.5 NEET-Countdown.apk --clobber
+          cp source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown-v4.3.5.apk
+          NOTES="Automatically published after a successful verified build. Version: 4.3.5. Commit: ${GITHUB_SHA}."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "NEET Countdown — Latest APK (v4.3.5)" --notes "$NOTES"
+          else
+            gh release create latest --title "NEET Countdown — Latest APK (v4.3.5)" --notes "$NOTES"
+          fi
+          gh release upload latest NEET-Countdown-v4.3.5.apk --clobber
