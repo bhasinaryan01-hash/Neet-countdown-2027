@@ -1,11 +1,11 @@
-name: Build NEET Countdown v4.1 APK
+name: Build NEET Countdown v4.2 APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - 'NEET-Countdown-v4.1.zip'
+      - 'NEET-Countdown-v4.2.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -29,50 +29,20 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Extract v4.1 source
-        run: unzip -q NEET-Countdown-v4.1.zip -d source
+      - name: Extract v4.2 source
+        run: unzip -q NEET-Countdown-v4.2.zip -d source
 
-      - name: Apply Android and stability configuration
+      - name: Configure Android web assets
         working-directory: source/NEET-Countdown
         run: |
           cat > vite.config.js <<'EOF'
           import { defineConfig } from "vite";
-          export default defineConfig({
-            base: "./",
-            esbuild: { jsx: "automatic" }
-          });
+          export default defineConfig({ base: "./" });
           EOF
           python3 - <<'PY'
           from pathlib import Path
           p = Path("index.html")
           s = p.read_text().replace('href="/favicon.png"', 'href="./favicon.png"')
-          p.write_text(s)
-          p = Path("README.md")
-          s = p.read_text().replace("# NEET Countdown 2.5", "# NEET Countdown 4.1")
-          p.write_text(s)
-          p = Path("src/store.js")
-          s = p.read_text()
-          s = s.replace('export const dayKey = (d = new Date()) => d.toLocaleDateString("en-CA");', """export const dayKey = (d = new Date()) => {
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, "0");
-            const day = String(d.getDate()).padStart(2, "0");
-            return `${y}-${m}-${day}`;
-          };""")
-          p.write_text(s)
-          p = Path("src/notify.js")
-          s = p.read_text()
-          s = s.replace('const dayKey = d => d.toLocaleDateString("en-CA");', """const dayKey = d => {
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, "0");
-            const day = String(d.getDate()).padStart(2, "0");
-            return `${y}-${m}-${day}`;
-          };""")
-          p.write_text(s)
-          p = Path("src/App.jsx")
-          s = p.read_text().replace(
-            "May 22, 2027 is a configurable placeholder, not a verified official exam date.",
-            "This is your personal target date. Update it in Settings when the official date is confirmed."
-          )
           p.write_text(s)
           PY
 
@@ -83,7 +53,7 @@ jobs:
       - name: Build web app
         working-directory: source/NEET-Countdown
         run: |
-          npx vite build
+          npm run build
           test -s dist/index.html
           test -d dist/assets
 
@@ -97,7 +67,7 @@ jobs:
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           cp -r resources/android/res/. android/app/src/main/res/
 
-      - name: Configure permanent Android signing
+      - name: Configure permanent signing and version
         working-directory: source/NEET-Countdown
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -126,34 +96,43 @@ jobs:
                       keyPassword System.getenv("KEY_PASSWORD")
                   }
               }""", 1)
-          s, count = re.subn(r"versionCode\s+\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
-          if count != 1:
-              raise SystemExit("Could not set Android versionCode.")
-          s, count = re.subn(
-              r"buildTypes\s*\{",
-              "buildTypes {\n        debug { signingConfig signingConfigs.release }",
-              s, count=1
-          )
-          if count != 1:
-              raise SystemExit("Could not configure the debug APK to use the permanent signing key.")
+          s, n = re.subn(r"versionCode\\s+\\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
+          if n != 1:
+              raise SystemExit("Could not set Android versionCode")
+          s, n = re.subn(r'versionName\\s+"[^"]+"', 'versionName "4.2.0"', s, count=1)
+          if n != 1:
+              raise SystemExit("Could not set Android versionName")
+          s, n = re.subn(r"buildTypes\\s*\\{", "buildTypes {\\n        debug { signingConfig signingConfigs.release }", s, count=1)
+          if n != 1:
+              raise SystemExit("Could not configure debug signing")
           p.write_text(s)
           PY
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload v4.1 APK artifact
+      - name: Verify APK
+        working-directory: source/NEET-Countdown
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          apksigner verify --verbose "$APK"
+          aapt dump badging "$APK" | grep -E "package: name='com.neetcountdown.app'|versionName='4.2.0'"
+
+      - name: Upload v4.2 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEET-Countdown-v4.1-APK
+          name: NEET-Countdown-v4.2-APK
           path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
           if-no-files-found: error
 
-      - name: Publish v4.1 APK to latest release
+      - name: Publish v4.2 APK releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest NEET Countdown APK" --notes "Latest installable Android APK."
           cp source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest NEET Countdown APK" --notes "Latest tested Android APK."
           gh release upload latest NEET-Countdown.apk --clobber
+          gh release view v4.2.0 >/dev/null 2>&1 || gh release create v4.2.0 --title "NEET Countdown v4.2.0" --notes "NEET Countdown v4.2 Android release."
+          gh release upload v4.2.0 NEET-Countdown.apk --clobber
