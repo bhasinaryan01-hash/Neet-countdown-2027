@@ -517,7 +517,7 @@ jobs:
           s, n = re.subn(r"versionCode\s+\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionCode")
-          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.3.0"', s, count=1)
+          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.3.5"', s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionName")
           s, n = re.subn(
@@ -543,7 +543,7 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
           "$APKSIGNER" verify --verbose "$APK"
-          "$AAPT" dump badging "$APK" | grep -E "package: name='com.neetcountdown.app'|versionName='4.2.5'"
+          "$AAPT" dump badging "$APK" | grep -E "package: name='com.neetcountdown.app'|versionName='4.3.5'"
 
       - name: Verify Play Store AAB
         working-directory: source/NEET-Countdown
@@ -557,7 +557,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEET-Countdown-v4.3.0-APK
+          name: NEET-Countdown-v4.3.5-APK
           path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
           if-no-files-found: error
