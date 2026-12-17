@@ -48,7 +48,10 @@ jobs:
         run: |
           cat > vite.config.js <<'EOF'
           import { defineConfig } from "vite";
-          export default defineConfig({ base: "./" });
+          export default defineConfig({
+            base: "./",
+            esbuild: { jsx: "automatic" }
+          });
           EOF
           python3 - <<'PY'
           from pathlib import Path
@@ -73,11 +76,11 @@ jobs:
         run: |
           echo '--- built index ---'
           cat dist/index.html
-          if grep -Eo '(src|href)="/[^\"]+' dist/index.html; then
+          if grep -Eo '(src|href)="/[^"]+' dist/index.html; then
             echo 'ERROR: absolute-root asset path found in built index'
             exit 1
           fi
-          test -s dist/assets/index-DLQO5OsH.js || find dist/assets -maxdepth 1 -type f -print
+          find dist/assets -maxdepth 1 -type f -print
 
       - name: Browser runtime smoke test
         working-directory: source/NEET-Countdown
