@@ -32,6 +32,32 @@ jobs:
       - name: Extract v4.2 source
         run: unzip -q NEET-Countdown-v4.2.zip -d source
 
+      - name: Configure Firebase SDK
+        working-directory: source/NEET-Countdown
+        run: |
+          npm install firebase --no-audit --no-fund
+          cat > src/firebase.js <<'EOF'
+          import { initializeApp, getApp, getApps } from "firebase/app";
+          import { getAuth } from "firebase/auth";
+          import { getFirestore } from "firebase/firestore";
+
+          // Firebase web config. These values identify the project; access is
+          // controlled by Firebase Authentication and Firestore Security Rules.
+          const firebaseConfig = {
+            apiKey: "AIzaSyBzpGjF9HbFgToqy1_8HwwcKyQutqMlIUw",
+            authDomain: "neet-countdown-2027.firebaseapp.com",
+            projectId: "neet-countdown-2027",
+            storageBucket: "neet-countdown-2027.firebasestorage.app",
+            messagingSenderId: "741938596964",
+            appId: "1:741938596964:web:bfca042a7e267c174b6371",
+            measurementId: "G-9TZENN2GEK"
+          };
+
+          export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+          export const firebaseAuth = getAuth(firebaseApp);
+          export const firebaseDb = getFirestore(firebaseApp);
+          EOF
+
       - name: Improve custom lecture playback speed control
         working-directory: source/NEET-Countdown
         run: |
