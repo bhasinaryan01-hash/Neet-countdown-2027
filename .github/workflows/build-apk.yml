@@ -210,9 +210,9 @@ jobs:
           if state_line not in s:
               raise SystemExit("Formula state insertion point missing")
           s = s.replace(state_line, state_add, 1)
-          ui_marker = '''            <div className="panel">
-                <b>Scan a formula</b>'''
-          ui = '''            <div className="panel">
+          ui_marker = '                <b>Scan a formula</b>'
+          ui = '''                </div>
+              <div className="panel">
                 <b>Formula AI assistant</b>
                 <p className="muted">Search works offline. AI explanations need a trusted secure backend endpoint.</p>
                 <input aria-label="Secure AI endpoint" placeholder="Optional AI endpoint URL" value={aiEndpoint} onChange={e => setAiEndpoint(e.target.value)} />
