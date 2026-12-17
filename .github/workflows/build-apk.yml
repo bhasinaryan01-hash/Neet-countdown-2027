@@ -44,7 +44,7 @@ jobs:
           // Firebase web config. These values identify the project; access is
           // controlled by Firebase Authentication and Firestore Security Rules.
           const firebaseConfig = {
-            apiKey: "AIzaSyBzpGjF9HbFgToqy1_8HwwcKyQutqMlIUw",
+            apiKey: "${{ secrets.FIREBASE_API_KEY }}",
             authDomain: "neet-countdown-2027.firebaseapp.com",
             projectId: "neet-countdown-2027",
             storageBucket: "neet-countdown-2027.firebasestorage.app",
