@@ -32,6 +32,54 @@ jobs:
       - name: Extract v4.2 source
         run: unzip -q NEET-Countdown-v4.2.zip -d source
 
+      - name: Improve custom lecture playback speed control
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/extras.jsx")
+          s = p.read_text()
+          old = '''export function LectureCalc() {
+            const [h, setH] = useState(""), [m, setM] = useState("45"), [sp, setSp] = useState(1.5);
+            const dur = (Number(h) || 0) * 60 + (Number(m) || 0), f = x => { const v = Math.round(x); return `${Math.floor(v / 60)} h ${v % 60} min`; };
+            return <Page t="Lecture speed calculator"><div className="panel"><label className="row">Hours<input type="number" min="0" value={h} onChange={e => setH(e.target.value)} /></label>
+              <label className="row">Minutes<input type="number" min="0" value={m} onChange={e => setM(e.target.value)} /></label>
+              <Chips v={sp} set={setSp} opts={[1, 1.25, 1.5, 1.75, 2]} /><label className="row">Custom speed<input type="number" min="0.25" max="4" step="0.05" value={sp} onChange={e => setSp(Math.max(.25, Number(e.target.value) || 1))} /></label></div>
+              <div className="panel">Lecture: {f(dur)}<br /><b>Watch time at {sp}x: {f(dur / sp)}</b><br />Time saved: {f(dur - dur / sp)}</div></Page>;
+          }'''
+          new = '''export function LectureCalc() {
+            const [h, setH] = useState(""), [m, setM] = useState("45"), [sp, setSp] = useState("1.5");
+            const speed = Number(sp), validSpeed = Number.isFinite(speed) && speed >= 0.25 && speed <= 4;
+            const dur = Math.max(0, (Number(h) || 0) * 60 + (Number(m) || 0));
+            const f = x => { const v = Math.max(0, Math.round(x)); return `${Math.floor(v / 60)} h ${v % 60} min`; };
+            return <Page t="Lecture speed calculator">
+              <div className="panel">
+                <h3>Lecture duration</h3>
+                <label className="row">Hours<input aria-label="Lecture hours" type="number" min="0" step="1" inputMode="numeric" value={h} onChange={e => setH(e.target.value)} /></label>
+                <label className="row">Minutes<input aria-label="Lecture minutes" type="number" min="0" max="59" step="1" inputMode="numeric" value={m} onChange={e => setM(e.target.value)} /></label>
+                <h3>Playback speed</h3>
+                <Chips v={Number(sp)} set={v => setSp(String(v))} opts={[1, 1.25, 1.5, 1.75, 2]} />
+                <label className="row" style={{display:"block"}}>
+                  <span style={{display:"block",fontWeight:700,marginBottom:8}}>Custom playback speed</span>
+                  <input aria-label="Custom playback speed" type="number" min="0.25" max="4" step="0.05" inputMode="decimal" placeholder="Enter speed (e.g. 1.8)" value={sp} onChange={e => setSp(e.target.value)} style={{width:"100%",boxSizing:"border-box"}} />
+                  <small style={{display:"block",marginTop:7}}>Enter any value from 0.25x to 4x. Use decimals such as 1.8x or 2.25x.</small>
+                </label>
+                {!validSpeed && <p role="alert" style={{color:"#f1c477",fontSize:12}}>Enter a speed between 0.25x and 4x.</p>}
+              </div>
+              <div className="panel">
+                <small>Estimated watch time</small>
+                <h2>{validSpeed ? f(dur / speed) : "—"}</h2>
+                <p>Lecture duration: {f(dur)}</p>
+                <p>Playback speed: <b>{validSpeed ? speed + "x" : "Invalid speed"}</b></p>
+                <p>Time saved: <b>{validSpeed ? f(dur - dur / speed) : "—"}</b></p>
+              </div>
+            </Page>;
+          }'''
+          if old not in s:
+              raise SystemExit("LectureCalc source did not match; refusing to modify the wrong code")
+          p.write_text(s.replace(old, new))
+          PY
+
       - name: Apply premium visual system across all screens
         working-directory: source/NEET-Countdown
         run: |
