@@ -37,9 +37,11 @@ jobs:
         run: |
           echo '--- index.html ---'
           cat index.html
-          for f in src/main.jsx src/App.jsx src/App.css src/index.css capacitor.config.json; do
-            if [ -f "$f" ]; then echo "--- $f ---"; sed -n '1,240p' "$f"; fi
+          for f in src/main.jsx src/extras.jsx src/more.jsx src/store.js src/notify.js capacitor.config.json; do
+            if [ -f "$f" ]; then echo "--- $f ---"; sed -n '1,320p' "$f"; fi
           done
+          echo '--- startup functions ---'
+          grep -R -n -E 'Lock|migrate|localStorage|JSON.parse' src/extras.jsx src/more.jsx src/store.js || true
 
       - name: Configure Android web assets
         working-directory: source/NEET-Countdown
@@ -65,6 +67,17 @@ jobs:
           npm run build
           test -s dist/index.html
           test -d dist/assets
+
+      - name: Validate built WebView entry points
+        working-directory: source/NEET-Countdown
+        run: |
+          echo '--- built index ---'
+          cat dist/index.html
+          if grep -Eo '(src|href)="/[^\"]+' dist/index.html; then
+            echo 'ERROR: absolute-root asset path found in built index'
+            exit 1
+          fi
+          test -s dist/assets/index-DLQO5OsH.js || find dist/assets -maxdepth 1 -type f -print
 
       - name: Add Android platform
         working-directory: source/NEET-Countdown
