@@ -1,4 +1,4 @@
-name: Build NEET Countdown v4.2.5 APK
+name: Build NEET Countdown APK and Play Store AAB
 
 on:
   workflow_dispatch:
@@ -426,14 +426,18 @@ jobs:
           s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.2.5"', s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionName")
-          s, n = re.subn(r"buildTypes\s*\{", "buildTypes {\n        debug { signingConfig signingConfigs.release }", s, count=1)
+          s, n = re.subn(
+              r"buildTypes\\s*\\{",
+              "buildTypes {\\n        debug { signingConfig signingConfigs.release }\\n        release { signingConfig signingConfigs.release }",
+              s, count=1
+          )
           if n != 1:
-              raise SystemExit("Could not configure debug signing")
+              raise SystemExit("Could not configure APK and release signing")
           p.write_text(s)
           PY
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug bundleRelease
 
       - name: Verify APK
         working-directory: source/NEET-Countdown
@@ -447,11 +451,28 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$AAPT" dump badging "$APK" | grep -E "package: name='com.neetcountdown.app'|versionName='4.2.5'"
 
-      - name: Upload v4.2 APK artifact
+      - name: Verify Play Store AAB
+        working-directory: source/NEET-Countdown
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          jarsigner -verify "$AAB"
+          echo "AAB signature verification passed"
+          ls -lh "$AAB"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NEET-Countdown-v4.2.5-APK
           path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Play Store AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEET-Countdown-PlayStore-AAB
+          path: source/NEET-Countdown/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
           if-no-files-found: error
 
