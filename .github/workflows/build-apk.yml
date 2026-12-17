@@ -96,13 +96,13 @@ jobs:
                       keyPassword System.getenv("KEY_PASSWORD")
                   }
               }""", 1)
-          s, n = re.subn(r"versionCode\\s+\\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
+          s, n = re.subn(r"versionCode\s+\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionCode")
-          s, n = re.subn(r'versionName\\s+"[^"]+"', 'versionName "4.2.0"', s, count=1)
+          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.2.0"', s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionName")
-          s, n = re.subn(r"buildTypes\\s*\\{", "buildTypes {\\n        debug { signingConfig signingConfigs.release }", s, count=1)
+          s, n = re.subn(r"buildTypes\s*\{", "buildTypes {\n        debug { signingConfig signingConfigs.release }", s, count=1)
           if n != 1:
               raise SystemExit("Could not configure debug signing")
           p.write_text(s)
