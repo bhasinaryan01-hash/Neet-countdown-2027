@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - 'NEET-Countdown-v4.2.zip'
+      - 'patches/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -31,6 +32,10 @@ jobs:
 
       - name: Extract v4.2 source
         run: unzip -q NEET-Countdown-v4.2.zip -d source
+
+      - name: Apply mock test categories, editable question counts and analytics
+        run: |
+          base64 -d patches/mock-tests.patch.gz.b64 | gzip -d | patch -p1 -d source
 
       - name: Configure Firebase SDK
         working-directory: source/NEET-Countdown
