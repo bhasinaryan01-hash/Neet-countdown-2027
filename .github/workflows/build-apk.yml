@@ -256,7 +256,7 @@ jobs:
           s = s.replace(old, new, 1)
           state_line = 'const [scanFile, setScanFile] = useState(null), [scanUrl, setScanUrl] = useState(""), [scanState, setScanState] = useState("");'
           state_add = state_line + '''
-              const [aiEndpoint, setAiEndpoint] = useState(() => localStorage.getItem("neet-formula-ai-endpoint") || "");
+              const [aiEndpoint, setAiEndpoint] = useState("https://neet-formula-ai.aryanbhasin007.workers.dev/");
               const [aiQuestion, setAiQuestion] = useState("");
               const [aiAnswer, setAiAnswer] = useState("");
               const [aiBusy, setAiBusy] = useState(false);
@@ -272,7 +272,7 @@ jobs:
                 }
                 try {
                   setAiBusy(true); setAiAnswer("");
-                  localStorage.setItem("neet-formula-ai-endpoint", endpoint);
+                  // Endpoint is fixed in the app; provider credentials remain on the server.
                   const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, subject: sub, chapter: chap || "", context: fs.slice(0, 120) }) });
                   if (!response.ok) throw new Error("AI service returned " + response.status);
                   const data = await response.json();
@@ -292,7 +292,7 @@ jobs:
           ui = '''<div className="panel">
                 <b>Formula AI assistant</b>
                 <p className="muted">Search works offline. AI explanations need a trusted secure backend endpoint.</p>
-                <input aria-label="Secure AI endpoint" placeholder="Optional AI endpoint URL" value={aiEndpoint} onChange={e => setAiEndpoint(e.target.value)} />
+                <p className="muted">Connected to the NEET Formula AI service. One assistant for Physics, Chemistry and Biology.</p>
                 <textarea aria-label="Formula question" placeholder="e.g. Formula for electric field on a charged ring axis?" value={aiQuestion} onChange={e => setAiQuestion(e.target.value)} />
                 <button className="add-btn" disabled={!aiQuestion.trim() || aiBusy} onClick={askFormulaAI}>{aiBusy ? "Thinking…" : "Find formula / Ask AI"}</button>
                 {aiAnswer && <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:13,lineHeight:1.6}}>{aiAnswer}</pre>}
