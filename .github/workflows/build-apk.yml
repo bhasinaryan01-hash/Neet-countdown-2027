@@ -305,6 +305,43 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Add rendered Markdown and mathematical equations to AI answers
+        working-directory: source/NEET-Countdown
+        run: |
+          npm install react-markdown remark-math rehype-katex katex --no-audit --no-fund
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/extras.jsx")
+          s = p.read_text()
+          imports = 'import ReactMarkdown from "react-markdown";\nimport remarkMath from "remark-math";\nimport rehypeKatex from "rehype-katex";\n'
+          if "from \"react-markdown\"" not in s:
+              s = imports + s
+          old = '<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:13,lineHeight:1.6}}>{aiAnswer}</pre>'
+          new = '<div className="ai-markdown"><ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{aiAnswer}</ReactMarkdown></div>'
+          if old not in s:
+              raise SystemExit("AI answer display did not match; refusing unsafe replacement")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          css = Path("src/App.css")
+          css_text = css.read_text()
+          css_text += """
+          
+          /* Render AI explanations as readable Markdown and textbook-style maths */
+          .ai-markdown { color: var(--text, #f3f5ff); font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+          .ai-markdown h1, .ai-markdown h2, .ai-markdown h3, .ai-markdown h4 { margin: 18px 0 9px; color: #f5f5ff; line-height: 1.35; }
+          .ai-markdown p { margin: 9px 0; }
+          .ai-markdown ul, .ai-markdown ol { padding-left: 23px; margin: 9px 0; }
+          .ai-markdown li { margin: 5px 0; }
+          .ai-markdown blockquote { margin: 12px 0; padding: 8px 13px; border-left: 3px solid var(--accent, #9b9cff); background: rgba(155,156,255,.07); border-radius: 0 10px 10px 0; }
+          .ai-markdown .katex-display { overflow-x: auto; overflow-y: hidden; padding: 9px 3px; margin: 12px 0; }
+          .ai-markdown .katex { font-size: 1.08em; }
+          .ai-markdown pre, .ai-markdown code { white-space: pre-wrap; overflow-wrap: anywhere; }
+          .ai-markdown hr { border: 0; border-top: 1px solid var(--line, rgba(164,181,235,.16)); margin: 16px 0; }
+          """
+          if ".ai-markdown {" not in css_text:
+              css.write_text(css_text)
+          PY
+          
       - name: Apply premium visual system across all screens
         working-directory: source/NEET-Countdown
         run: |
