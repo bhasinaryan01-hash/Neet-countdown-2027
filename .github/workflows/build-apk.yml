@@ -58,6 +58,22 @@ jobs:
           print("Inspection Test now renders Biology only; Minor/Major retain all subjects. Biology question count permits zero.")
           PY
 
+      - name: Inspect test save validation
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("src/features.jsx").read_text()
+          for term in ("Check each subject", "question count must", "testSubjects"):
+              print("\\n---", term, "---")
+              pos = 0
+              while True:
+                  i = s.find(term, pos)
+                  if i < 0: break
+                  print(s[max(0, i-1400):min(len(s), i+900)])
+                  pos = i + len(term)
+          PY
+
       - name: Configure Firebase SDK
         working-directory: source/NEET-Countdown
         run: |
