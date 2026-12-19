@@ -58,6 +58,25 @@ jobs:
           print("Inspection Test now renders Biology only; Minor/Major retain all subjects. Biology question count permits zero.")
           PY
 
+      - name: Inspect mock test editing UI
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("src/features.jsx").read_text()
+          i = s.find("const testSubjects")
+          print("--- MOCK TEST COMPONENT SOURCE ---")
+          print(s[i:i+18000])
+          for term in ("tests.map(", "selectedTests.map(", "Delete test", "Edit test", "setTests("):
+              print("\\n---", term, "---")
+              pos = 0
+              while True:
+                  j = s.find(term, pos)
+                  if j < 0: break
+                  print(s[max(0,j-500):min(len(s),j+1100)])
+                  pos = j + len(term)
+          PY
+
       - name: Inspect test save validation
         working-directory: source/NEET-Countdown
         run: |
