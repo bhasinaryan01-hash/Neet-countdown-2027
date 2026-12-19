@@ -37,18 +37,25 @@ jobs:
         run: |
           base64 -d patches/mock-tests.patch.gz.b64 | gzip -d | patch -p1 -d source
 
-      - name: Configure Biology-only Inspection Test
+      - name: Make Inspection Test Biology-only
         working-directory: source/NEET-Countdown
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          for p in Path("src").rglob("*"):
-              if p.is_file() and p.suffix in {".jsx", ".js", ".tsx", ".ts"}:
-                  lines = p.read_text().splitlines()
-                  for i, line in enumerate(lines):
-                      if "inspection" in line.lower():
-                          print(f"--- {p}:{i+1} ---")
-                          print("\\n".join(f"{j+1}: {lines[j]}" for j in range(max(0,i-8), min(len(lines),i+24))))
+          p = Path("src/features.jsx")
+          s = p.read_text()
+          old = '{testSubjects.map(sub => <div className="test-subject-input" key={sub}><b>{sub}</b><label>Questions<input type="number" min="1" step="1" value={f[sub + "Q"]} onChange={e => setF({ ...f, [sub + "Q"]: e.target.value })} /></label><label>Correct<input type="number" min="0" step="1" value={f[sub + "C"]} onChange={e => setF({ ...f, [sub + "C"]: e.target.value })} /></label><label>Wrong<input type="number" min="0" step="1" value={f[sub + "W"]} onChange={e => setF({ ...f, [sub + "W"]: e.target.value })} /></label></div>)}'
+          new = '{(f.category === "Inspection Test" ? ["Biology"] : testSubjects).map(sub => <div className="test-subject-input" key={sub}><b>{sub}</b><label>Questions<input type="number" min={f.category === "Inspection Test" ? "0" : "1"} step="1" value={f[sub + "Q"]} onChange={e => setF({ ...f, [sub + "Q"]: e.target.value })} /></label><label>Correct<input type="number" min="0" step="1" value={f[sub + "C"]} onChange={e => setF({ ...f, [sub + "C"]: e.target.value })} /></label><label>Wrong<input type="number" min="0" step="1" value={f[sub + "W"]} onChange={e => setF({ ...f, [sub + "W"]: e.target.value })} /></label></div>)}'
+          if old not in s:
+              raise SystemExit("Could not find exact test subject form; refusing to change source.")
+          s = s.replace(old, new, 1)
+          old_total = '<b>{testSubjects.reduce((s, sub) => s + n(sub + "Q"), 0)}</b><small>Max marks: {testSubjects.reduce((s, sub) => s + n(sub + "Q"), 0) * 4}</small>'
+          new_total = '<b>{(f.category === "Inspection Test" ? ["Biology"] : testSubjects).reduce((s, sub) => s + n(sub + "Q"), 0)}</b><small>Max marks: {(f.category === "Inspection Test" ? ["Biology"] : testSubjects).reduce((s, sub) => s + n(sub + "Q"), 0) * 4}</small>'
+          if old_total not in s:
+              raise SystemExit("Could not find exact test total; refusing to change source.")
+          s = s.replace(old_total, new_total, 1)
+          p.write_text(s)
+          print("Inspection Test now renders Biology only; Minor/Major retain all subjects. Biology question count permits zero.")
           PY
 
       - name: Configure Firebase SDK
