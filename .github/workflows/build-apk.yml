@@ -58,6 +58,75 @@ jobs:
           print("Inspection Test now renders Biology only; Minor/Major retain all subjects. Biology question count permits zero.")
           PY
 
+      - name: Implement v4.6 mock test editing and attempted-question tracking
+        working-directory: source/NEET-Countdown
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/features.jsx")
+          s = p.read_text()
+          def once(old, new, label):
+              global s
+              n = s.count(old)
+              if n != 1: raise SystemExit(f"{label}: expected 1 match, got {n}")
+              s = s.replace(old, new, 1)
+          once('''  PhysicsC: "", PhysicsW: "", ChemistryC: "", ChemistryW: "",
+            BiologyC: "", BiologyW: ""''', '''  PhysicsA: "", PhysicsC: "", PhysicsW: "",
+            ChemistryA: "", ChemistryC: "", ChemistryW: "",
+            BiologyA: "", BiologyC: "", BiologyW: ""''', "attempted state")
+          once('''  const [error, setError] = useState("");
+            const [view, setView] = useState("Overview");''', '''  const [error, setError] = useState("");
+            const [editingId, setEditingId] = useState(null);
+            const [view, setView] = useState("Overview");''', "editing state")
+          start = s.index("  function add() {")
+          end = s.index("  const subjectPerformance", start)
+          s = s[:start] + """  function add() {
+              const active = f.category === "Inspection Test" ? ["Biology"] : testSubjects;
+              const questionCounts = testSubjects.map(sub => active.includes(sub) ? n(sub+"Q") : 0);
+              const attempted = testSubjects.map(sub => active.includes(sub) ? n(sub+"A") : 0);
+              const correct = testSubjects.map(sub => active.includes(sub) ? n(sub+"C") : 0);
+              const wrong = testSubjects.map(sub => active.includes(sub) ? n(sub+"W") : 0);
+              if (!f.title.trim()) return setError("Enter a title for this test.");
+              if (!f.date) return setError("Choose the test date.");
+              const invalid = active.some(sub => {
+                const i = testSubjects.indexOf(sub), q=questionCounts[i], a=attempted[i], c=correct[i], w=wrong[i];
+                return ![q,a,c,w].every(Number.isInteger) || q < (f.category === "Inspection Test" ? 0 : 1) || a < 0 || c < 0 || w < 0 || c+w > a || a > q;
+              });
+              if (invalid) return setError("Check each displayed subject: Correct + Wrong must not exceed Attempted, and Attempted must not exceed Questions.");
+              const c = correct.reduce((a,b)=>a+b,0), w = wrong.reduce((a,b)=>a+b,0);
+              const attemptedTotal = attempted.reduce((a,b)=>a+b,0);
+              const marks = correct.map((v,i)=>4*v-wrong[i]);
+              const questions = questionCounts.reduce((a,b)=>a+b,0);
+              const total = marks.reduce((a,b)=>a+b,0);
+              const record = { id: editingId ?? Date.now(), title:f.title.trim(), category:f.category, date:f.date,
+                questionCounts, attemptedCounts:attempted, correctCounts:correct, wrongCounts:wrong,
+                questions, maxScore:questions*4, marks, total, acc:c+w?Math.round(100*c/(c+w)):0,
+                c,w,attempted:attemptedTotal,u:questions-attemptedTotal,time:n("time") };
+              setTests(editingId === null ? [...tests,record] : tests.map(t=>t.id===editingId?record:t));
+              setF(emptyTestForm()); setEditingId(null); setError(""); onAdd();
+            }
+            function editTest(t) {
+              const counts=t.questionCounts || [45,45,90];
+              // Legacy entries did not store subject-level correct/wrong counts; do not invent them.
+              const attempted=t.attemptedCounts || ["","",""];
+              const correct=t.correctCounts || ["","",""];
+              const wrong=t.wrongCounts || ["","",""];
+              setF({ ...emptyTestForm(), title:t.title||"", category:testCategories.includes(t.category)?t.category:"Minor Test",
+                date:testDate(t), time:String(t.time||""),
+                ...Object.fromEntries(testSubjects.flatMap((sub,i)=>[[sub+"Q",String(counts[i]??0)],[sub+"A",String(attempted[i]??"")],[sub+"C",String(correct[i]??"")],[sub+"W",String(wrong[i]??"")]])) });
+              setEditingId(t.id); setError(""); setView(t.category||"Overview");
+            }
+          """ + s[end:]
+          once('''<label>Questions<input type="number" min={f.category === "Inspection Test" ? "0" : "1"} step="1" value={f[sub + "Q"]} onChange={e => setF({ ...f, [sub + "Q"]: e.target.value })} /></label><label>Correct''', '''<label>Questions<input type="number" min={f.category === "Inspection Test" ? "0" : "1"} step="1" value={f[sub + "Q"]} onChange={e => setF({ ...f, [sub + "Q"]: e.target.value })} /></label><label>Attempted<input type="number" min="0" step="1" value={f[sub + "A"]} onChange={e => setF({ ...f, [sub + "A"]: e.target.value })} /></label><label>Correct''', "attempted input")
+          once("<h3>Add a test</h3>", '<h3>{editingId === null ? "Add a test" : "Edit saved test"}</h3>', "edit heading")
+          once('''{error && <p className="test-error">{error}</p>}<button className="add-btn" onClick={add}>Save test</button>''', '''{error && <p className="test-error">{error}</p>}<button className="add-btn" onClick={add}>{editingId === null ? "Save test" : "Update test"}</button>{editingId !== null && <button type="button" onClick={() => { setF(emptyTestForm()); setEditingId(null); setError(""); }}>Cancel edit</button>}''', "edit controls")
+          once('''        <button onClick={() => confirm("Delete this test record?") && setTests(tests.filter(x => x.id !== t.id))}>Delete</button></div>;''', '''        <button onClick={() => editTest(t)}>Edit</button><button onClick={() => confirm("Delete this test record?") && setTests(tests.filter(x => x.id !== t.id))}>Delete</button></div>;''', "edit button")
+          once('''{t.acc ?? 0}% accuracy · {t.c ?? 0} correct · {t.w ?? 0} wrong · {t.u ?? Math.max(0, questions-(t.c||0)-(t.w||0))} unattempted · {questions} questions''', '''{t.acc ?? 0}% accuracy · {t.c ?? 0} correct · {t.w ?? 0} wrong · {t.attempted ?? ((t.c||0)+(t.w||0))} attempted · {t.u ?? Math.max(0, questions-(t.c||0)-(t.w||0))} unattempted · {questions} questions''', "history")
+          once('''selectedTests.reduce((s,t) => s + (Number(t.c)||0) + (Number(t.w)||0), 0)''', '''selectedTests.reduce((s,t) => s + (Number(t.attempted) || (Number(t.c)||0) + (Number(t.w)||0)), 0)''', "analytics")
+          p.write_text(s)
+          print("v4.6 mock test changes applied.")
+          PY
+
       - name: Inspect mock test editing UI
         working-directory: source/NEET-Countdown
         run: |
@@ -571,7 +640,7 @@ jobs:
           s, n = re.subn(r"versionCode\s+\d+", "versionCode " + os.environ["VERSION_CODE"], s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionCode")
-          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.5.5"', s, count=1)
+          s, n = re.subn(r'versionName\s+"[^"]+"', 'versionName "4.6"', s, count=1)
           if n != 1:
               raise SystemExit("Could not set Android versionName")
           s, n = re.subn(
@@ -597,7 +666,7 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
           "$APKSIGNER" verify --verbose "$APK"
-          "$AAPT" dump badging "$APK" | grep -E "package: name='com.neetcountdown.app'|versionName='4.5.5'"
+          "$AAPT" dump badging "$APK" | grep -E "package: name='com.neetcountdown.app'|versionName='4.6'"
 
       - name: Verify Play Store AAB
         working-directory: source/NEET-Countdown
@@ -611,7 +680,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEET-Countdown-v4.5.5-APK
+          name: NEET-Countdown-v4.6-APK
           path: source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
           if-no-files-found: error
@@ -628,11 +697,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown-v4.5.5.apk
-          NOTES="Automatically published after a successful verified build. Version: 4.5.5. Commit: ${GITHUB_SHA}."
+          cp source/NEET-Countdown/android/app/build/outputs/apk/debug/app-debug.apk NEET-Countdown-v4.6.apk
+          NOTES="Automatically published after a successful verified build. Version: 4.6. Commit: ${GITHUB_SHA}."
           if gh release view latest >/dev/null 2>&1; then
-            gh release edit latest --title "NEET Countdown — Latest APK (v4.5.5)" --notes "$NOTES"
+            gh release edit latest --title "NEET Countdown — Latest APK (v4.6)" --notes "$NOTES"
           else
-            gh release create latest --title "NEET Countdown — Latest APK (v4.5.5)" --notes "$NOTES"
+            gh release create latest --title "NEET Countdown — Latest APK (v4.6)" --notes "$NOTES"
           fi
-          gh release upload latest NEET-Countdown-v4.5.5.apk --clobber
+          gh release upload latest NEET-Countdown-v4.6.apk --clobber
