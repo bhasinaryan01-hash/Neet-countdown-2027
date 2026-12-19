@@ -37,39 +37,18 @@ jobs:
         run: |
           base64 -d patches/mock-tests.patch.gz.b64 | gzip -d | patch -p1 -d source
 
-      - name: Allow zero questions in Inspection Test
+      - name: Configure Biology-only Inspection Test
         working-directory: source/NEET-Countdown
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          files = [p for p in Path("src").rglob("*") if p.is_file() and p.suffix in {".jsx", ".js", ".tsx", ".ts"}]
-          hits = []
-          for p in files:
-              s = p.read_text()
-              for m in re.finditer(r"inspection", s, re.I):
-                  # Find the nearest numeric input with min=1 in the Inspection Test section.
-                  start = max(0, s.rfind("\\n", 0, m.start() - 1))
-                  end = s.find("\\n", m.start())
-                  end = len(s) if end < 0 else end
-                  window_end = min(len(s), m.start() + 12000)
-                  window = s[m.start():window_end]
-                  input_match = re.search(r'<input\\b(?=[^>]*\\btype=["\\']number["\\'])(?=[^>]*\\bmin=["\\']1["\\'])[^>]*>', window, re.S)
-                  if input_match:
-                      hits.append((p, m.start(), m.start() + input_match.start(), input_match.group(0)))
-          # De-duplicate multiple "inspection" labels that point to the same input.
-          unique = {}
-          for item in hits:
-              unique[(str(item[0]), item[2])] = item
-          if len(unique) != 1:
-              raise SystemExit(f"Expected exactly one Inspection Test numeric input with min=1; found {len(unique)}. No files changed.")
-          p, _, _, tag = next(iter(unique.values()))
-          updated = re.sub(r'\\bmin=(["\\'])1\\1', r'min=\\g<1>0\\g<1>', tag, count=1)
-          s = p.read_text()
-          if tag not in s:
-              raise SystemExit("Inspection Test input changed unexpectedly; refusing to edit.")
-          p.write_text(s.replace(tag, updated, 1))
-          print(f"Updated {p}: Inspection Test question count now permits 0.")
+          for p in Path("src").rglob("*"):
+              if p.is_file() and p.suffix in {".jsx", ".js", ".tsx", ".ts"}:
+                  lines = p.read_text().splitlines()
+                  for i, line in enumerate(lines):
+                      if "inspection" in line.lower():
+                          print(f"--- {p}:{i+1} ---")
+                          print("\\n".join(f"{j+1}: {lines[j]}" for j in range(max(0,i-8), min(len(lines),i+24))))
           PY
 
       - name: Configure Firebase SDK
